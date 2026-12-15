@@ -1,0 +1,10 @@
+# Format:
+# HH:MM N Notification text
+# N: Monday=1, Tuesday=2, ... Sunday=7
+# Omit N to run every day.
+#
+# Examples:
+13:45 The afternoon has started
+08:00 1 Good morning - Monday
+09:30 2 Tuesday team reminder
+17:00 5 It is Friday - have a good weekend

@@ -1,0 +1,36 @@
+services:
+  lametric-text-scheduler:
+    build: .
+    container_name: lametric-text-scheduler
+    restart: unless-stopped
+    environment:
+      # Set these values in the container's environment-variable settings.
+      LAMETRIC_DEVICE_IP: "192.168.1.100"
+      LAMETRIC_API_KEY: "CHANGE_ME"
+      LAMETRIC_API_PORT: "8080"
+      # Leave empty to use LAMETRIC_DEVICE_IP + LAMETRIC_API_PORT.
+      LAMETRIC_URL: ""
+      NAS_HOST: "192.168.1.10"
+      TZ: "Europe/Zurich"
+
+      # Sound HTTP port. SOUND_SERVER_PORT is also used by the published
+      # port mapping below; set it as a Compose project variable when changing it.
+      SOUND_SERVER_PORT: "${SOUND_SERVER_PORT:-8000}"
+
+      # 30 seconds x 10 notifications = a five-minute display window.
+      NOTIFICATION_INTERVAL_SECONDS: "30"
+      NOTIFICATION_REPETITIONS: "10"
+
+      FALLBACK_ALARM_ID: "alarm1"
+      LAMETRIC_ICON: "i8879"
+      POLL_SECONDS: "1"
+      LOG_LEVEL: "INFO"
+      DATA_DIR: "/app/data"
+      SCHEDULE_FILE: "/app/data/schedule.txt"
+      SOUNDS_DIR: "/app/sounds"
+    ports:
+      - "${SOUND_SERVER_PORT:-8000}:${SOUND_SERVER_PORT:-8000}/tcp"
+    volumes:
+      - ./data:/app/data
+      - ./sounds:/app/sounds:ro
+    # LaMetric is reached over the LAN; host networking is not required.

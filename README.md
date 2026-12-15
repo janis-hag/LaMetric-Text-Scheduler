@@ -1,0 +1,136 @@
+# LaMetric Text Scheduler
+
+A small Python/Docker service that reads a text schedule and pushes timed
+notifications to a LaMetric Time device. It runs independently of the Flight
+Radar container and can run beside it on the NAS.
+
+## 1. Schedule format
+
+Edit `data/schedule.txt`:
+
+```text
+HH:MM N Notification text
+```
+
+- `HH:MM`: 24-hour local time.
+- `N`: optional weekday number: Monday=1, Tuesday=2, ... Sunday=7.
+- If `N` is omitted, the message is sent every day.
+- Blank lines and lines starting with `#` are ignored.
+
+Examples:
+
+```text
+13:45 The afternoon has started
+08:00 1 Good morning - Monday only
+10:30 7 Sunday reminder
+```
+
+The example `13:45  The afternoon has started` is accepted as a daily
+notification; the extra whitespace is harmless.
+
+## 2. Container environment variables
+
+There is no `.env` file and no `env_file` dependency. Configure the values in
+the container/project environment settings when creating the Docker Compose
+project. The values are also listed under `environment` in `docker-compose.yml`.
+
+| Variable | Default/example | Purpose |
+|---|---:|---|
+| `LAMETRIC_DEVICE_IP` | `192.168.1.100` | LaMetric Time IP address |
+| `LAMETRIC_API_KEY` | `CHANGE_ME` | Local API key from LaMetric settings |
+| `LAMETRIC_API_PORT` | `8080` | LaMetric local API TCP port |
+| `LAMETRIC_URL` | empty | Optional full API URL override; normally leave empty |
+| `NAS_HOST` | `192.168.1.10` | NAS LAN IP/hostname reachable by LaMetric |
+| `TZ` | `Europe/Zurich` | Timezone used for the schedule and daily sound rotation |
+| `SOUND_SERVER_PORT` | `8000` | TCP port serving MP3 files to LaMetric |
+| `NOTIFICATION_INTERVAL_SECONDS` | `30` | Seconds between repeated notification pushes |
+| `NOTIFICATION_REPETITIONS` | `10` | Number of pushes per scheduled message |
+| `FALLBACK_ALARM_ID` | `alarm1` | Built-in LaMetric alarm if custom playback fails |
+| `LAMETRIC_ICON` | `i8879` | LaMetric icon ID displayed with the message |
+| `POLL_SECONDS` | `1` | Scheduler clock-check interval |
+| `LOG_LEVEL` | `INFO` | Python log level |
+
+The default interval and repetition values produce pushes at elapsed times
+0, 30, 60, ..., 270 seconds. Each notification stays active for one interval,
+so the total window is five minutes. The sound is attached only to the first
+push.
+
+**Port configuration note:** Docker Compose resolves the published NAS port
+before the container starts. Therefore `SOUND_SERVER_PORT` is used both in the
+container environment and in the `ports` mapping. When changing it, set the
+Compose project variable `SOUND_SERVER_PORT` to the same value in your NAS
+project/deployment settings. If your NAS interface only exposes per-container
+environment variables and has no Compose project-variable field, change the
+port number in the `ports` line of `docker-compose.yml` to match the
+`SOUND_SERVER_PORT` container variable. The LaMetric must be able to access
+`http://NAS_HOST:SOUND_SERVER_PORT/sounds/<filename>.mp3` over the LAN.
+
+## 3. Sound behaviour
+
+Put MP3 files in `sounds/`. Files are selected in alphabetical order. One
+sound is selected for the whole calendar day; the next day advances to the
+next file, then wraps to the beginning. The selected sound index and date are
+persisted in `data/runtime_state.json`, so a container restart does not reset
+the daily rotation.
+
+LaMetric fetches a custom MP3 from an HTTP URL; the file is not uploaded inside
+the notification request. This container serves the MP3s on
+`SOUND_SERVER_PORT`. Allow inbound TCP access to that port from the local
+network. The LaMetric API uses its local API port (`LAMETRIC_API_PORT`) with
+Basic authentication `dev:<API key>`. Custom sound URLs require compatible
+LaMetric firmware/API; a built-in alarm sound is configured as fallback.
+
+## 4. Run with Docker Compose
+
+From this directory:
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+Stop:
+
+```bash
+docker compose down
+```
+
+Before deployment, replace the example values for `LAMETRIC_DEVICE_IP`,
+`LAMETRIC_API_KEY`, and `NAS_HOST` in the Docker container environment
+settings (or directly in the `environment` section of `docker-compose.yml`).
+Do not put credentials in a public repository.
+
+The container uses `restart: unless-stopped`, and the schedule, sound files,
+and runtime state are bind-mounted so they survive image rebuilds.
+
+For your NAS Docker GUI, create a project from this directory and deploy the
+`docker-compose.yml`. Keep the folder structure together so the relative volume
+mounts resolve.
+
+## 5. Test
+
+Add a schedule entry one or two minutes in the future, then watch:
+
+```bash
+docker compose logs -f lametric-text-scheduler
+```
+
+Check sound reachability from another LAN device:
+
+```text
+http://<NAS-IP>:<SOUND_SERVER_PORT>/sounds/<your-file>.mp3
+```
+
+## 6. Operational notes
+
+- The scheduler checks the clock every second and reloads the schedule when
+the file changes.
+- Each schedule line is triggered at most once per local calendar day (or on
+its configured weekday). Trigger records are persisted to avoid duplicate
+firing after a restart.
+- The scheduler uses local wall-clock time from `TZ`.
+- If a notification delivery fails, it is logged and the remaining repeats
+continue at their planned intervals.
+- Avoid overlapping schedule entries if you do not want multiple notifications
+to be active at the same time.
+- Only MP3 files are served/selected.
