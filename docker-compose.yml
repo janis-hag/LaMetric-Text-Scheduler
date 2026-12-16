@@ -20,6 +20,7 @@ services:
       # 30 seconds x 10 notifications = a five-minute display window.
       NOTIFICATION_INTERVAL_SECONDS: "30"
       NOTIFICATION_REPETITIONS: "10"
+      MESSAGE_REPETITIONS: "3"
 
       FALLBACK_ALARM_ID: "alarm1"
       LAMETRIC_ICON: "i8879"

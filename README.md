@@ -49,16 +49,18 @@ project. The values are also listed under `environment` in `docker-compose.yml`.
 | `TZ` | `Europe/Zurich` | Timezone used for the schedule and daily sound rotation |
 | `SOUND_SERVER_PORT` | `8000` | TCP port serving MP3 files to LaMetric |
 | `NOTIFICATION_INTERVAL_SECONDS` | `30` | Seconds between repeated notification pushes |
-| `NOTIFICATION_REPETITIONS` | `10` | Number of pushes per scheduled message |
+| `NOTIFICATION_REPETITIONS` | `10` | Number of notification pushes per scheduled message |
+| `MESSAGE_REPETITIONS` | `3` | Number of times the message cycles within each notification |
 | `FALLBACK_ALARM_ID` | `alarm1` | Built-in LaMetric alarm if custom playback fails |
 | `LAMETRIC_ICON` | `i8879` | LaMetric icon ID displayed with the message |
 | `POLL_SECONDS` | `1` | Scheduler clock-check interval |
 | `LOG_LEVEL` | `INFO` | Python log level |
 
-The default interval and repetition values produce pushes at elapsed times
-0, 30, 60, ..., 270 seconds. Each notification stays active for one interval,
-so the total window is five minutes. The sound is attached only to the first
-push.
+The default interval and notification repetition values produce pushes at
+elapsed times 0, 30, 60, ..., 270 seconds. Each push repeats the message three
+times without an added delay between message cycles, then the next push starts
+at the configured interval. The sound plays once at the start of each push,
+not once per message cycle.
 
 **Port configuration note:** Docker Compose resolves the published NAS port
 before the container starts. Therefore `SOUND_SERVER_PORT` is used both in the
