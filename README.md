@@ -9,12 +9,16 @@ Radar container and can run beside it on the NAS.
 Edit `data/schedule.txt`:
 
 ```text
-HH:MM N Notification text
+HH:MM [N] [ICON] Notification text
 ```
 
 - `HH:MM`: 24-hour local time.
-- `N`: optional weekday number: Monday=1, Tuesday=2, ... Sunday=7.
+- `N`: optional weekday number: Monday=1, Tuesday=2, ... Sunday=7. It can be
+  written as `1` (legacy format) or `[1]`.
 - If `N` is omitted, the message is sent every day.
+- `ICON`: optional LaMetric icon ID in square brackets. Use `i` for a static
+  icon or `a` for an animation, followed by the icon ID (for example,
+  `[i8879]` or `[a1234]`). If omitted, `LAMETRIC_ICON` is used.
 - Blank lines and lines starting with `#` are ignored.
 
 Examples:
@@ -22,11 +26,12 @@ Examples:
 ```text
 13:45 The afternoon has started
 08:00 1 Good morning - Monday only
-10:30 7 Sunday reminder
+10:30 [7] [a1234] Sunday reminder with an animated icon
+17:00 [i8879] Daily reminder with a static icon
 ```
 
-The example `13:45  The afternoon has started` is accepted as a daily
-notification; the extra whitespace is harmless.
+The weekday and icon tokens must appear in that order when both are present.
+Existing entries using a bare weekday number continue to work.
 
 ## 2. Container environment variables
 
