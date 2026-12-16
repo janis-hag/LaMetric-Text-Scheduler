@@ -54,8 +54,15 @@ logging.basicConfig(
 )
 log = logging.getLogger("lametric-scheduler")
 
-# HH:MM [N] text; N is 1=Monday ... 7=Sunday. Without N, run every day.
-LINE_RE = re.compile(r"^(?P<hour>[01]\d|2[0-3]):(?P<minute>[0-5]\d)\s+(?:(?P<day>[1-7])\s+)?(?P<message>.+?)\s*$")
+# HH:MM [N] [ICON] text; N is 1=Monday ... 7=Sunday. Both N and ICON are optional.
+# Weekdays accept the legacy bare form (e.g. "1") and the bracketed form ("[1]").
+# Per-entry icons use LaMetric IDs in brackets, e.g. [i1234] or [a1234].
+LINE_RE = re.compile(
+    r"^(?P<hour>[01]\d|2[0-3]):(?P<minute>[0-5]\d)\s+"
+    r"(?:(?:\[(?P<day_bracketed>[1-7])\]|(?P<day>[1-7]))\s+)?"
+    r"(?:(?P<icon>\[[ia]\d+\])\s+)?"
+    r"(?P<message>.+?)\s*$"
+)
 
 
 @dataclass(frozen=True)
@@ -65,10 +72,12 @@ class ScheduleEntry:
     minute: int
     weekday: Optional[int]
     message: str
+    icon: Optional[str] = None
 
     @property
     def identity(self) -> str:
-        return f"{self.line_number}:{self.hour:02d}:{self.minute:02d}:{self.weekday or 0}:{self.message}"
+        base = f"{self.line_number}:{self.hour:02d}:{self.minute:02d}:{self.weekday or 0}:{self.message}"
+        return f"{base}:{self.icon}" if self.icon else base
 
 
 def load_schedule() -> list[ScheduleEntry]:
@@ -82,15 +91,18 @@ def load_schedule() -> list[ScheduleEntry]:
             continue
         match = LINE_RE.match(line)
         if not match:
-            log.error("Invalid schedule line %s: %r (expected HH:MM [N] message)", line_number, raw)
+            log.error("Invalid schedule line %s: %r (expected HH:MM [N] [ICON] message)", line_number, raw)
             continue
-        weekday = int(match.group("day")) if match.group("day") else None
+        day_value = match.group("day_bracketed") or match.group("day")
+        weekday = int(day_value) if day_value else None
+        icon_token = match.group("icon")
         entries.append(ScheduleEntry(
             line_number=line_number,
             hour=int(match.group("hour")),
             minute=int(match.group("minute")),
             weekday=weekday,
             message=match.group("message"),
+            icon=icon_token[1:-1] if icon_token else None,
         ))
     return entries
 
@@ -151,13 +163,12 @@ def sound_url(path: Path) -> str:
     return f"http://{NAS_HOST}:{SOUND_SERVER_PORT}/sounds/{quote(path.name)}"
 
 
-def send_notification(message: str, sound: Optional[Path] = None) -> None:
+def send_notification(message: str, sound: Optional[Path] = None, icon: Optional[str] = None) -> None:
     if not LAMETRIC_DEVICE_IP or not LAMETRIC_API_KEY:
         raise RuntimeError("Set LAMETRIC_DEVICE_IP and LAMETRIC_API_KEY in the container environment")
-
     model: dict = {
         "cycles": 1,
-        "frames": [{"icon": ICON_ID, "text": message[:256]}],
+        "frames": [{"icon": icon or ICON_ID, "text": message[:256]}],
     }
     if sound is not None:
         model["sound"] = {
@@ -233,7 +244,7 @@ def run_entry(entry: ScheduleEntry, now: datetime, sound: Optional[Path]) -> Non
             time.sleep(NOTIFICATION_INTERVAL_SECONDS)
         try:
             # The sound URL is included only in the first POST.
-            send_notification(entry.message, sound if delivery == 0 else None)
+            send_notification(entry.message, sound if delivery == 0 else None, icon=entry.icon)
         except Exception:
             log.exception("Delivery %s/%s failed for %r", delivery + 1, NOTIFICATION_REPETITIONS, entry.message)
 

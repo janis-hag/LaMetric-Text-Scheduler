@@ -1,9 +1,14 @@
 # Format:
-# HH:MM N Notification text
+# HH:MM [N] [ICON] Notification text
 # N: Monday=1, Tuesday=2, ... Sunday=7
 # Omit N to run every day.
+# N can be written as a bare number (legacy) or in square brackets.
+# ICON is optional: [i1234] for a static icon, [a1234] for an animation.
+# Omit ICON to use the LAMETRIC_ICON environment setting.
 #
 # Examples:
+# 12:00 [i8879] Daily message with a static icon
+# 12:00 [7] [a1234] Sunday message with an animated icon
 13:45 The afternoon has started
 08:00 1 Good morning - Monday
 09:30 2 Tuesday team reminder
