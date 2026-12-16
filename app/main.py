@@ -36,6 +36,7 @@ TIMEZONE_NAME = os.getenv("TZ", "Europe/Zurich")
 POLL_SECONDS = max(1, int(os.getenv("POLL_SECONDS", "1")))
 NOTIFICATION_INTERVAL_SECONDS = int(os.getenv("NOTIFICATION_INTERVAL_SECONDS", "30"))
 NOTIFICATION_REPETITIONS = int(os.getenv("NOTIFICATION_REPETITIONS", "10"))
+MESSAGE_REPETITIONS = int(os.getenv("MESSAGE_REPETITIONS", "3"))
 FALLBACK_ALARM_ID = os.getenv("FALLBACK_ALARM_ID", "alarm1")
 ICON_ID = os.getenv("LAMETRIC_ICON", "i8879")
 
@@ -47,6 +48,8 @@ if NOTIFICATION_INTERVAL_SECONDS < 1:
     raise ValueError("NOTIFICATION_INTERVAL_SECONDS must be at least 1")
 if NOTIFICATION_REPETITIONS < 1:
     raise ValueError("NOTIFICATION_REPETITIONS must be at least 1")
+if MESSAGE_REPETITIONS < 1:
+    raise ValueError("MESSAGE_REPETITIONS must be at least 1")
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
@@ -167,7 +170,7 @@ def send_notification(message: str, sound: Optional[Path] = None, icon: Optional
     if not LAMETRIC_DEVICE_IP or not LAMETRIC_API_KEY:
         raise RuntimeError("Set LAMETRIC_DEVICE_IP and LAMETRIC_API_KEY in the container environment")
     model: dict = {
-        "cycles": 1,
+        "cycles": MESSAGE_REPETITIONS,
         "frames": [{"icon": icon or ICON_ID, "text": message[:256]}],
     }
     if sound is not None:
@@ -243,8 +246,7 @@ def run_entry(entry: ScheduleEntry, now: datetime, sound: Optional[Path]) -> Non
         if delivery:
             time.sleep(NOTIFICATION_INTERVAL_SECONDS)
         try:
-            # The sound URL is included only in the first POST.
-            send_notification(entry.message, sound if delivery == 0 else None, icon=entry.icon)
+            send_notification(entry.message, sound, icon=entry.icon)
         except Exception:
             log.exception("Delivery %s/%s failed for %r", delivery + 1, NOTIFICATION_REPETITIONS, entry.message)
 
